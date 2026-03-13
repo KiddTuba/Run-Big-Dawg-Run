@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Run Big Dawg Run</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        body {
+            font-family: 'Press Start 2P', cursive;
+            background-color: #2b2b2b;
+            color: white;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            touch-action: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            margin: 0 auto;
+            background: linear-gradient(to bottom, #5C94FC 0%, #5C94FC 60%, #E0A96D 60%, #E0A96D 100%);
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            border: 4px solid white;
+            border-radius: 8px;
+        }
+
+        .ui-panel {
+            background: rgba(0, 0, 0, 0.85);
+            border: 2px solid white;
+        }
+
+        /* Custom Scrollbar for dropdowns */
+        select::-webkit-scrollbar { width: 8px; }
+        select::-webkit-scrollbar-track { background: #333; }
+        select::-webkit-scrollbar-thumb { background: #888; }
+    </style>
+</head>
+<body class="flex flex-col h-screen w-screen items-center justify-center relative">
+
+    <!-- Header / HUD -->
+    <div class="absolute top-4 left-4 z-10 flex flex-col gap-2 pointer-events-none">
+        <div class="text-xl text-yellow-300 drop-shadow-md">SCORE: <span id="scoreDisplay">0</span></div>
+        <div class="text-sm text-gray-300 drop-shadow-md">HIGH: <span id="highScoreDisplay">0</span></div>
+    </div>
+    
+    <div class="absolute top-4 right-4 z-10 flex flex-col items-end gap-2 pointer-events-none">
+        <div class="text-lg text-white drop-shadow-md" id="currentPitchDisplay">PITCH: --</div>
+        <div class="text-sm text-green-400 drop-shadow-md" id="centsDisplay">Cents: --</div>
+        <div class="text-xs text-blue-300 mt-1" id="relativeKeyDisplay">Relative: G Minor</div>
+        <div class="text-[10px] text-gray-400 mt-1" id="volumeDisplay">VOL: 0.000</div>
+    </div>
+
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+    <!-- Title Screen -->
+    <div id="titleScreen" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md">
+        <h1 class="text-5xl md:text-6xl text-blue-500 mb-8 drop-shadow-[0_0_15px_rgba(59,130,246,1)] tracking-widest text-center leading-tight">RUN BIG<br>DAWG RUN</h1>
+        <p class="text-yellow-400 text-sm mb-6 font-bold tracking-widest animate-pulse uppercase">🎧 Headphones Recommended! 🎧</p>
+        <div class="flex flex-col gap-4 w-64">
+            <button id="btnGotoStart" class="bg-green-500 hover:bg-green-400 text-white py-4 px-4 rounded-xl border-4 border-green-700 text-xl font-bold transition-transform hover:scale-105 active:scale-95">START</button>
+            <button id="btnGotoSettings" class="bg-gray-600 hover:bg-gray-500 text-white py-4 px-4 rounded-xl border-4 border-gray-800 text-xl font-bold transition-transform hover:scale-105 active:scale-95">SETTINGS</button>
+        </div>
+        <p id="initErrorMsg" class="text-red-500 text-xs mt-4 hidden"></p>
+    </div>
+
+    <!-- Settings Screen -->
+    <div id="settingsScreen" class="absolute inset-0 z-30 hidden flex-col items-center justify-center bg-black/95 backdrop-blur-md overflow-y-auto py-8">
+        <div class="ui-panel p-6 rounded-xl max-w-2xl w-full flex flex-col gap-4 text-center border-blue-500 border-4">
+            <h2 class="text-2xl text-yellow-400 mb-2">SETTINGS & CALIBRATION</h2>
+            
+            <div class="grid grid-cols-2 gap-6 text-left text-xs">
+                <!-- Selectors (Moved from old overlay) -->
+                <div class="flex flex-col gap-2">
+                    <label class="text-yellow-400">Select Key:</label>
+                    <select id="keySelect" class="bg-gray-800 text-white p-2 border border-gray-600 rounded outline-none w-full">
+                        <optgroup label="Major Flats">
+                            <option value="F_Major">F Major (1b)</option>
+                            <option value="Bb_Major" selected>Bb Major (2b) - DEFAULT</option>
+                            <option value="Eb_Major">Eb Major (3b)</option>
+                            <option value="Ab_Major">Ab Major (4b)</option>
+                            <option value="Db_Major">Db Major (5b)</option>
+                            <option value="Gb_Major">Gb Major (6b)</option>
+                            <option value="Cb_Major">Cb Major (7b)</option>
+                        </optgroup>
+                        <optgroup label="Major Sharps">
+                            <option value="G_Major">G Major (1#)</option>
+                            <option value="D_Major">D Major (2#)</option>
+                            <option value="A_Major">A Major (3#)</option>
+                            <option value="E_Major">E Major (4#)</option>
+                            <option value="B_Major">B Major (5#)</option>
+                            <option value="F#_Major">F# Major (6#)</option>
+                            <option value="C#_Major">C# Major (7#)</option>
+                        </optgroup>
+                        <optgroup label="Naturals">
+                            <option value="C_Major">C Major (0)</option>
+                            <option value="A_Minor">A Minor (0)</option>
+                        </optgroup>
+                        <optgroup label="Minor Flats">
+                            <option value="D_Minor">D Minor (1b)</option>
+                            <option value="G_Minor">G Minor (2b)</option>
+                            <option value="C_Minor">C Minor (3b)</option>
+                            <option value="F_Minor">F Minor (4b)</option>
+                            <option value="Bb_Minor">Bb Minor (5b)</option>
+                            <option value="Eb_Minor">Eb Minor (6b)</option>
+                            <option value="Ab_Minor">Ab Minor (7b)</option>
+                        </optgroup>
+                        <optgroup label="Minor Sharps">
+                            <option value="E_Minor">E Minor (1#)</option>
+                            <option value="B_Minor">B Minor (2#)</option>
+                            <option value="F#_Minor">F# Minor (3#)</option>
+                            <option value="C#_Minor">C# Minor (4#)</option>
+                            <option value="G#_Minor">G# Minor (5#)</option>
+                            <option value="D#_Minor">D# Minor (6#)</option>
+                            <option value="A#_Minor">A# Minor (7#)</option>
+                        </optgroup>
+                    </select>
+                </div>
+                
+                <div class="flex flex-col gap-2">
+                    <label class="text-yellow-400">Difficulty (Tolerance):</label>
+                    <select id="diffSelect" class="bg-gray-800 text-white p-2 border border-gray-600 rounded outline-none w-full">
+                        <option value="100">Kindergarten (+/- 100 cents)</option>
+                        <option value="50">Elementary (+/- 50 cents)</option>
+                        <option value="30" selected>Middle School (+/- 30 cents)</option>
+                        <option value="20">High School (+/- 20 cents)</option>
+                        <option value="10">12th Grade Pro (+/- 10 cents)</option>
+                    </select>
+                </div>
+                
+                <div class="flex flex-col gap-2 col-span-2 mt-2">
+                    <label class="text-yellow-400">Mic Responsiveness (Latency Adjust):</label>
+                    <input type="range" id="latencySlider" min="0.1" max="0.9" step="0.1" value="0.5" class="w-full">
+                    <div class="text-[10px] text-gray-400 flex justify-between">
+                        <span>Fast/Jittery</span>
+                        <span>Smooth/Slow</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2 col-span-2 mt-2">
+                    <label class="text-yellow-400">Background Music (8-Bit Bop):</label>
+                    <select id="musicToggle" class="bg-gray-800 text-white p-2 border border-gray-600 rounded outline-none w-full">
+                        <option value="on" selected>ON (Headphones Strongly Recommended!)</option>
+                        <option value="off">OFF (Muted for flawless pitch tracking)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Diagnostics -->
+            <div class="bg-gray-800 p-4 rounded-lg border border-gray-600 flex flex-col gap-4 mt-2">
+                <div class="flex items-center gap-4">
+                    <span class="text-yellow-400 w-24 text-right text-[10px]">MIC VOL:</span>
+                    <div class="flex-1 bg-black h-4 rounded-full overflow-hidden border border-gray-500">
+                        <div id="micVolBar" class="bg-green-500 h-full w-0 transition-all duration-75"></div>
+                    </div>
+                </div>
+                
+                <div class="flex flex-col gap-2">
+                    <span class="text-yellow-400 text-left text-[10px]">PITCH METER (SING TO TEST)</span>
+                    <div id="solfegeMeter" class="flex justify-between gap-1 h-8">
+                        <div class="flex-1 bg-black border border-gray-600 rounded flex items-center justify-center text-[10px] text-gray-500 transition-colors" id="meter-0">Do</div>
+                        <div class="flex-1 bg-black border border-gray-600 rounded flex items-center justify-center text-[10px] text-gray-500 transition-colors" id="meter-1">Re</div>
+                        <div class="flex-1 bg-black border border-gray-600 rounded flex items-center justify-center text-[10px] text-gray-500 transition-colors" id="meter-2">Mi</div>
+                        <div class="flex-1 bg-black border border-gray-600 rounded flex items-center justify-center text-[10px] text-gray-500 transition-colors" id="meter-3">Fa</div>
+                        <div class="flex-1 bg-black border border-gray-600 rounded flex items-center justify-center text-[10px] text-gray-500 transition-colors" id="meter-4">Sol</div>
+                        <div class="flex-1 bg-black border border-gray-600 rounded flex items-center justify-center text-[10px] text-gray-500 transition-colors" id="meter-5">La</div>
+                        <div class="flex-1 bg-black border border-gray-600 rounded flex items-center justify-center text-[10px] text-gray-500 transition-colors" id="meter-6">Ti</div>
+                        <div class="flex-1 bg-black border border-gray-600 rounded flex items-center justify-center text-[10px] text-gray-500 transition-colors" id="meter-7">Do^</div>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btnBackToTitle" class="mt-4 bg-gray-600 hover:bg-gray-500 text-white py-3 px-8 rounded-lg text-lg border-4 border-gray-800 transition-transform transform hover:scale-105 active:scale-95 mx-auto">
+                BACK TO TITLE
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" class="absolute inset-0 z-40 hidden flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
+        <h1 class="text-5xl text-red-500 mb-4 drop-shadow-[0_0_10px_rgba(239,68,68,1)]">GAME OVER</h1>
+        <p class="text-xl text-white mb-8">Score: <span id="finalScoreDisplay" class="text-yellow-400">0</span></p>
+        <button id="btnPlayAgain" class="bg-blue-600 hover:bg-blue-500 text-white py-4 px-8 rounded-lg text-xl border-4 border-blue-800 transition-transform transform hover:scale-105 active:scale-95">
+            PLAY AGAIN
+        </button>
+    </div>
+
+    <script>
+        // --- MUSIC THEORY & KEY DEFINITIONS ---
+        // Base Note Frequencies (A4 = 440Hz, Equal Temperament)
+        const A4 = 440;
+        const noteStrings = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+        
+        const KEY_DATA = {
+            // Majors (0-11 root MIDI offset)
+            "C_Major": { root: 0, intervals: [0,2,4,5,7,9,11,12], relative: "A Minor", solfege: ["Do","Re","Mi","Fa","Sol","La","Ti","Do"] },
+            "G_Major": { root: 7, intervals: [0,2,4,5,7,9,11,12], relative: "E Minor" },
+            "D_Major": { root: 2, intervals: [0,2,4,5,7,9,11,12], relative: "B Minor" },
+            "A_Major": { root: 9, intervals: [0,2,4,5,7,9,11,12], relative: "F# Minor" },
+            "E_Major": { root: 4, intervals: [0,2,4,5,7,9,11,12], relative: "C# Minor" },
+            "B_Major": { root: 11, intervals:[0,2,4,5,7,9,11,12], relative: "G# Minor" },
+            "F#_Major":{ root: 6, intervals: [0,2,4,5,7,9,11,12], relative: "D# Minor" },
+            "C#_Major":{ root: 1, intervals: [0,2,4,5,7,9,11,12], relative: "A# Minor" },
+            
+            "F_Major": { root: 5, intervals: [0,2,4,5,7,9,11,12], relative: "D Minor" },
+            "Bb_Major":{ root: 10, intervals:[0,2,4,5,7,9,11,12], relative: "G Minor" },
+            "Eb_Major":{ root: 3, intervals: [0,2,4,5,7,9,11,12], relative: "C Minor" },
+            "Ab_Major":{ root: 8, intervals: [0,2,4,5,7,9,11,12], relative: "F Minor" },
+            "Db_Major":{ root: 1, intervals: [0,2,4,5,7,9,11,12], relative: "Bb Minor" },
+            "Gb_Major":{ root: 6, intervals: [0,2,4,5,7,9,11,12], relative: "Eb Minor" },
+            "Cb_Major":{ root: 11, intervals:[0,2,4,5,7,9,11,12], relative: "Ab Minor" },
+
+            // Minors (Natural Minor)
+            "A_Minor": { root: 9, intervals: [0,2,3,5,7,8,10,12], relative: "C Major", solfege: ["La","Ti","Do","Re","Mi","Fa","Sol","La"] },
+            "E_Minor": { root: 4, intervals: [0,2,3,5,7,8,10,12], relative: "G Major" },
+            "B_Minor": { root: 11, intervals:[0,2,3,5,7,8,10,12], relative: "D Major" },
+            "F#_Minor":{ root: 6, intervals: [0,2,3,5,7,8,10,12], relative: "A Major" },
+            "C#_Minor":{ root: 1, intervals: [0,2,3,5,7,8,10,12], relative: "E Major" },
+            "G#_Minor":{ root: 8, intervals: [0,2,3,5,7,8,10,12], relative: "B Major" },
+            "D#_Minor":{ root: 3, intervals: [0,2,3,5,7,8,10,12], relative: "F# Major" },
+            "A#_Minor":{ root: 10, intervals:[0,2,3,5,7,8,10,12], relative: "C# Major" },
+
+            "D_Minor": { root: 2, intervals: [0,2,3,5,7,8,10,12], relative: "F Major" },
+            "G_Minor": { root: 7, intervals: [0,2,3,5,7,8,10,12], relative: "Bb Major" },
+            "C_Minor": { root: 0, intervals: [0,2,3,5,7,8,10,12], relative: "Eb Major" },
+            "F_Minor": { root: 5, intervals: [0,2,3,5,7,8,10,12], relative: "Ab Major" },
+            "Bb_Minor":{ root: 10, intervals:[0,2,3,5,7,8,10,12], relative: "Db Major" },
+            "Eb_Minor":{ root: 3, intervals: [0,2,3,5,7,8,10,12], relative: "Gb Major" },
+            "Ab_Minor":{ root: 8, intervals: [0,2,3,5,7,8,10,12], relative: "Cb Major" }
+        };
+
+        let currentScaleMidi = [];
+        let solfegeLabels = [];
+        let appState = 'TITLE';
+        let settingsReqId;
+
+        function generateScale(keyName) {
+            let data = KEY_DATA[keyName];
+            let isMinor = keyName.includes("Minor");
+            
+            // Do-based minor labels as requested by the tiny mortal
+            solfegeLabels = isMinor ? 
+                ["Do","Re","mey","Fa","Sol","le","te","Do^"] : 
+                ["Do","Re","Mi","Fa","Sol","La","Ti","Do^"];
+            
+            // Update meter labels dynamically
+            for(let i=0; i<8; i++) {
+                let el = document.getElementById(`meter-${i}`);
+                if(el) el.innerText = solfegeLabels[i];
+            }
+            
+            // Generate full range of the scale across a few octaves
+            currentScaleMidi = [];
+            let rootBase = data.root + 36; // Start around C2
+            for(let octave = 0; octave < 5; octave++) {
+                for(let i=0; i<8; i++) {
+                    currentScaleMidi.push(rootBase + (octave * 12) + data.intervals[i]);
+                }
+            }
+        }
+
+        function getFrequencyFromMidi(m) {
+            return 440 * Math.pow(2, (m - 69) / 12);
+        }
+
+        // --- AUDIO ENGINE (Microphone & Synthesis) ---
+        let audioContext;
+        let analyser;
+        let microphone;
+        let musicStep = 0;
+        let musicInterval;
+        let isMusicPlaying = false;
+        let enableMusic = true;
+
+        let buffer = new Float32Array(2048);
+
+        // Autocorrelation Pitch Detection
+        function autoCorrelate(buf, sampleRate) {
+            let SIZE = buf.length;
+            let rms = 0;
+            for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
+            rms = Math.sqrt(rms / SIZE);
+            
+            // GIANTESS ADJUSTMENT: Dropped even lower. If it's quieter than this, it's literal silence.
+            if (rms < 0.002) return -1;
+
+            let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+            for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+            for (let i = 1; i < SIZE / 2; i++) if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+
+            buf = buf.slice(r1, r2);
+            SIZE = buf.length;
+
+            let c = new Array(SIZE).fill(0);
+            for (let i = 0; i < SIZE; i++) {
+                for (let j = 0; j < SIZE - i; j++) {
+                    c[i] = c[i] + buf[j] * buf[j + i];
+                }
+            }
+
+            // Fixed bounds check so it never infinite loops
+            let d = 0; while (d < SIZE - 1 && c[d] > c[d + 1]) d++;
+            let maxval = -1, maxpos = -1;
+            for (let i = d; i < SIZE; i++) {
+                if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+            }
+            let T0 = maxpos;
+            
+            if (T0 === 0) return -1;
+            let freq = sampleRate / T0;
+            if (freq < 50 || freq > 2000) return -1; // Ignore bizarre outliers
+
+            return freq;
+        }
+
+        async function initAudio() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // GIANTESS FIX: Browsers treat sustained singing as "noise" and mute it! 
+                // I have commanded the browser to stop suppressing your beautiful mortal voices!
+                let stream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: { 
+                        echoCancellation: false, 
+                        autoGainControl: false, 
+                        noiseSuppression: false 
+                    } 
+                });
+                
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 2048;
+                // Latency slider affects smoothing
+                analyser.smoothingTimeConstant = parseFloat(document.getElementById('latencySlider').value);
+
+                microphone = audioContext.createMediaStreamSource(stream);
+                microphone.connect(analyser);
+                
+                // Ensure context runs
+                await audioContext.resume();
+                start8BitMusic();
+                return true;
+            } catch (err) {
+                console.error("Mic error:", err);
+                document.getElementById('errorMsg').innerText = "Microphone access required to play!";
+                document.getElementById('errorMsg').classList.remove('hidden');
+                return false;
+            }
+        }
+
+        // Procedural 8-bit Music Gen
+        function playBop(midiNote) {
+            if (!enableMusic) return;
+            let osc = audioContext.createOscillator();
+            let gain = audioContext.createGain();
+            osc.type = 'square';
+            osc.frequency.value = getFrequencyFromMidi(midiNote);
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            
+            let now = audioContext.currentTime;
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.015, now + 0.02); // Very quiet, quick attack
+            gain.gain.linearRampToValueAtTime(0, now + 0.1); // Quick decay (staccato)
+            
+            osc.start(now);
+            osc.stop(now + 0.15);
+        }
+
+        function start8BitMusic() {
+            if (isMusicPlaying) return;
+            isMusicPlaying = true;
+            musicStep = 0;
+            
+            musicInterval = setInterval(() => {
+                if (!playing) return;
+                
+                let keyInfo = KEY_DATA[document.getElementById('keySelect').value];
+                let isMinor = document.getElementById('keySelect').value.includes("Minor");
+                
+                let offsets = isMinor ? [0, 3, 7, 12, 7, 3] : [0, 4, 7, 12, 7, 4];
+                let rootMidi = 48 + keyInfo.root; // Start low
+
+                // Change progression slightly based on score
+                let chordProg = Math.floor(score / 5) % 4; 
+                let chordBase = rootMidi;
+                if (chordProg === 1) chordBase += (isMinor ? 5 : 5); // IV
+                if (chordProg === 2) chordBase += (isMinor ? 7 : 7); // V
+                if (chordProg === 3) chordBase += (isMinor ? 3 : 9); // III or vi
+
+                let currentNoteMidi = chordBase + offsets[musicStep % offsets.length];
+                playBop(currentNoteMidi);
+                
+                musicStep++;
+            }, 250); // Staccato bop (slightly slower to give mic room to breathe)
+        }
+
+        function stopAudio() {
+            if (musicInterval) clearInterval(musicInterval);
+            isMusicPlaying = false;
+        }
+
+        // --- GAME LOGIC & GRAPHICS ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Game State
+        let playing = false;
+        let score = 0;
+        let highScore = 0;
+        let frames = 0;
+        let gameSpeed = 3;
+        
+        // World Definition (8 Lanes for Solfege)
+        const totalLanes = 8;
+        const laneHeight = canvas.height / totalLanes;
+        
+        // Player (Big Dawg)
+        let dog = {
+            x: 100,
+            y: canvas.height - laneHeight,
+            targetY: canvas.height - laneHeight,
+            width: 40,
+            height: 40,
+            currentScaleIndex: 0 // 0 = Do (bottom), 7 = high Do (top)
+        };
+
+        let obstacles = [];
+
+        function resetGame() {
+            score = 0;
+            frames = 0;
+            gameSpeed = 3;
+            obstacles = [];
+            dog.y = canvas.height - laneHeight;
+            dog.targetY = canvas.height - laneHeight;
+            dog.currentScaleIndex = 0;
+            document.getElementById('scoreDisplay').innerText = score;
+        }
+
+        function drawDog() {
+            // Smooth vertical movement
+            dog.y += (dog.targetY - dog.y) * 0.2;
+
+            ctx.save();
+            ctx.translate(dog.x, dog.y);
+            
+            // Pixel Art Whippet (Grey & Blue Jersey)
+            ctx.fillStyle = '#A0A0A0'; // Grey body
+            ctx.fillRect(10, 10, 20, 15); // body
+            ctx.fillRect(5, 5, 10, 10); // head
+            ctx.fillRect(4, 2, 4, 6); // ears
+            ctx.fillStyle = 'black';
+            ctx.fillRect(6, 6, 3, 3); // eye
+            ctx.fillRect(2, 8, 4, 3); // snout
+            
+            // Jersey (Blue)
+            ctx.fillStyle = '#3B82F6';
+            ctx.fillRect(12, 10, 14, 15);
+            
+            // White Number 18 outline approx
+            ctx.fillStyle = 'white';
+            ctx.fillRect(14, 12, 2, 8); // 1
+            ctx.fillRect(18, 12, 6, 8); // 8 block
+            ctx.fillStyle = '#3B82F6';
+            ctx.fillRect(20, 14, 2, 1);
+            ctx.fillRect(20, 17, 2, 1);
+
+            // Legs (running animation)
+            ctx.fillStyle = '#A0A0A0';
+            if (Math.floor(frames / 10) % 2 === 0) {
+                ctx.fillRect(12, 25, 4, 10);
+                ctx.fillRect(24, 25, 4, 10);
+            } else {
+                ctx.fillRect(10, 25, 4, 10);
+                ctx.fillRect(26, 25, 4, 10);
+            }
+            ctx.restore();
+        }
+
+        function drawBackground() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw lane guides faintly
+            for(let i = 0; i < totalLanes; i++) {
+                let y = canvas.height - ((i+1) * laneHeight);
+                
+                // alternating bg bands
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+                ctx.fillRect(0, y, canvas.width, laneHeight);
+
+                // Solfege text in lanes
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.font = '10px "Press Start 2P"';
+                ctx.fillText(solfegeLabels[i], 10, y + laneHeight/2 + 5);
+            }
+        }
+
+        function handleObstacles() {
+            // Spawn obstacles
+            if (frames % 150 === 0) {
+                // Determine a safe lane (0-7)
+                let safeLane = Math.floor(Math.random() * totalLanes);
+                
+                obstacles.push({
+                    x: canvas.width,
+                    width: 50,
+                    safeLane: safeLane,
+                    passed: false
+                });
+            }
+
+            for (let i = 0; i < obstacles.length; i++) {
+                let obs = obstacles[i];
+                obs.x -= gameSpeed;
+
+                // Draw Pipe Obstacles (Retro Green)
+                ctx.fillStyle = '#00E436';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+
+                // Bottom Wall
+                let bottomWallHeight = obs.safeLane * laneHeight;
+                if (bottomWallHeight > 0) {
+                    let y = canvas.height - bottomWallHeight;
+                    ctx.fillRect(obs.x, y, obs.width, bottomWallHeight);
+                    ctx.strokeRect(obs.x, y, obs.width, bottomWallHeight);
+                }
+
+                // Top Wall
+                let topWallY = canvas.height - ((obs.safeLane + 1) * laneHeight);
+                if (topWallY > 0) {
+                    ctx.fillRect(obs.x, 0, obs.width, topWallY);
+                    ctx.strokeRect(obs.x, 0, obs.width, topWallY);
+                }
+                
+                // Draw target solfege bubble in the gap
+                ctx.fillStyle = 'yellow';
+                ctx.font = '8px "Press Start 2P"';
+                ctx.fillText(solfegeLabels[obs.safeLane], obs.x + 5, canvas.height - (obs.safeLane * laneHeight) - laneHeight/2 + 4);
+
+                // Collision Detection
+                // Dog hitbox
+                let dogLeft = dog.x + 5;
+                let dogRight = dog.x + dog.width - 5;
+                let dogTop = dog.y + 5;
+                let dogBottom = dog.y + dog.height - 5;
+
+                let obsLeft = obs.x;
+                let obsRight = obs.x + obs.width;
+                
+                // If horizontally overlapping
+                if (dogRight > obsLeft && dogLeft < obsRight) {
+                    // Check vertical clearance
+                    let safeTop = canvas.height - ((obs.safeLane + 1) * laneHeight);
+                    let safeBottom = canvas.height - (obs.safeLane * laneHeight);
+                    
+                    if (dogTop < safeTop || dogBottom > safeBottom) {
+                        gameOver();
+                    }
+                }
+
+                // Score
+                if (obs.x + obs.width < dog.x && !obs.passed) {
+                    obs.passed = true;
+                    score++;
+                    document.getElementById('scoreDisplay').innerText = score;
+                    if(score % 5 === 0) gameSpeed += 0.5; // increase difficulty
+                }
+            }
+
+            // Remove offscreen obstacles
+            if (obstacles.length > 0 && obstacles[0].x < -100) {
+                obstacles.shift();
+            }
+        }
+
+        function gameOver() {
+            playing = false;
+            appState = 'GAMEOVER';
+            if (score > highScore) {
+                highScore = score;
+                document.getElementById('highScoreDisplay').innerText = highScore;
+            }
+            document.getElementById('finalScoreDisplay').innerText = score;
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            document.getElementById('gameOverScreen').style.display = 'flex';
+            stopAudio();
+        }
+
+        // Processing microphone input for Settings Calibration Screen
+        function processSettingsPitch() {
+            if (appState !== 'SETTINGS') return;
+            
+            analyser.getFloatTimeDomainData(buffer);
+            
+            // Calculate Volume Debug
+            let volRms = 0;
+            for(let i=0; i<buffer.length; i++) volRms += buffer[i]*buffer[i];
+            volRms = Math.sqrt(volRms/buffer.length);
+            
+            // Update Vol Bar (max out around 0.3 rms for visual scale)
+            let volPercent = Math.min(100, (volRms / 0.3) * 100);
+            let bar = document.getElementById('micVolBar');
+            bar.style.width = `${volPercent}%`;
+            
+            // Color changing for volume
+            if (volPercent > 80) bar.className = "bg-red-500 h-full transition-all duration-75";
+            else if (volPercent > 40) bar.className = "bg-yellow-400 h-full transition-all duration-75";
+            else bar.className = "bg-green-500 h-full transition-all duration-75";
+
+            let freq = autoCorrelate(buffer, audioContext.sampleRate);
+
+            // Reset all meter colors
+            for(let i=0; i<8; i++) {
+                let el = document.getElementById(`meter-${i}`);
+                if(el) {
+                    el.classList.remove('bg-yellow-400', 'text-black', 'border-yellow-200');
+                    el.classList.add('bg-black', 'text-gray-500', 'border-gray-600');
+                }
+            }
+
+            if (freq !== -1) {
+                let midiNum = Math.round(12 * (Math.log(freq / 440) / Math.log(2)) + 69);
+                let normalizedMidi = midiNum % 12;
+                
+                let scaleBaseData = KEY_DATA[document.getElementById('keySelect').value].intervals;
+                let rootMidi = KEY_DATA[document.getElementById('keySelect').value].root;
+                let allowedMod12 = scaleBaseData.map(interval => (rootMidi + interval) % 12);
+                
+                // Find closest lane for the meter
+                let minDiff = 100;
+                let bestLane = 0;
+                for (let i = 0; i < allowedMod12.length; i++) {
+                    let diff = Math.min(
+                        Math.abs(normalizedMidi - allowedMod12[i]),
+                        12 - Math.abs(normalizedMidi - allowedMod12[i])
+                    );
+                    if (diff < minDiff) {
+                        minDiff = diff;
+                        bestLane = i;
+                    }
+                }
+                
+                // Highlight active meter block
+                let activeEl = document.getElementById(`meter-${bestLane}`);
+                if (activeEl) {
+                    activeEl.classList.remove('bg-black', 'text-gray-500', 'border-gray-600');
+                    activeEl.classList.add('bg-yellow-400', 'text-black', 'border-yellow-200');
+                }
+            }
+
+            settingsReqId = requestAnimationFrame(processSettingsPitch);
+        }
+
+        // Processing microphone input to move dog
+        function processPitch() {
+            if (!playing) return;
+            
+            analyser.getFloatTimeDomainData(buffer);
+            
+            // Calculate Volume Debug
+            let volRms = 0;
+            for(let i=0; i<buffer.length; i++) volRms += buffer[i]*buffer[i];
+            volRms = Math.sqrt(volRms/buffer.length);
+            document.getElementById('volumeDisplay').innerText = `VOL: ${volRms.toFixed(3)}`;
+
+            let freq = autoCorrelate(buffer, audioContext.sampleRate);
+            
+            let displayPitch = "--";
+            let displayCents = "--";
+            let color = "white";
+
+            if (freq !== -1) {
+                let midiNum = Math.round(12 * (Math.log(freq / 440) / Math.log(2)) + 69);
+                let exactMidi = 12 * (Math.log(freq / 440) / Math.log(2)) + 69;
+                let centsOff = (exactMidi - midiNum) * 100;
+                
+                displayPitch = noteStrings[midiNum % 12];
+                displayCents = Math.round(centsOff);
+                
+                let tolerance = parseInt(document.getElementById('diffSelect').value);
+                
+                // Find closest note in current scale
+                let normalizedMidi = midiNum % 12;
+                let scaleBaseData = KEY_DATA[document.getElementById('keySelect').value].intervals;
+                let rootMidi = KEY_DATA[document.getElementById('keySelect').value].root;
+                
+                // Build 1-octave array of allowed midi notes mod 12
+                let allowedMod12 = scaleBaseData.map(interval => (rootMidi + interval) % 12);
+                
+                // Find the nearest valid lane even if they sing an accidental!
+                let minDiff = 100;
+                let bestLane = 0;
+                for (let i = 0; i < allowedMod12.length; i++) {
+                    let diff = Math.min(
+                        Math.abs(normalizedMidi - allowedMod12[i]),
+                        12 - Math.abs(normalizedMidi - allowedMod12[i])
+                    );
+                    if (diff < minDiff) {
+                        minDiff = diff;
+                        bestLane = i;
+                    }
+                }
+
+                // Snap dog to closest lane
+                dog.currentScaleIndex = bestLane;
+                dog.targetY = canvas.height - ((bestLane + 1) * laneHeight) + (laneHeight - dog.height)/2;
+
+                if (Math.abs(centsOff) <= tolerance) {
+                    color = "#00FF00"; // Green = In tune
+                } else {
+                    color = "#FF0000"; // Red = Out of tune
+                }
+            } else {
+                // Gravity / Silence drops dog to bottom (Rest / Do)
+                dog.currentScaleIndex = 0;
+                dog.targetY = canvas.height - laneHeight + (laneHeight - dog.height)/2;
+            }
+
+            document.getElementById('currentPitchDisplay').innerText = `PITCH: ${displayPitch}`;
+            document.getElementById('centsDisplay').innerText = `Cents: ${displayCents}`;
+            document.getElementById('centsDisplay').style.color = color;
+        }
+
+        function gameLoop() {
+            if (!playing) return;
+            
+            drawBackground();
+            processPitch();
+            handleObstacles();
+            drawDog();
+            
+            frames++;
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- UI BINDINGS ---
+        
+        async function checkAndInitAudio() {
+            if (!audioContext || audioContext.state === 'suspended' || audioContext.state === 'closed') {
+                let success = await initAudio();
+                if (!success) {
+                    document.getElementById('initErrorMsg').innerText = "Mic access is required to play!";
+                    document.getElementById('initErrorMsg').classList.remove('hidden');
+                    return false;
+                }
+            } else {
+                await audioContext.resume();
+            }
+            return true;
+        }
+
+        document.getElementById('btnGotoStart').addEventListener('click', async () => {
+            let success = await checkAndInitAudio();
+            if (!success) return;
+            
+            let keySel = document.getElementById('keySelect').value;
+            generateScale(keySel);
+            document.getElementById('relativeKeyDisplay').innerText = `Relative: ${KEY_DATA[keySel].relative}`;
+            
+            document.getElementById('titleScreen').style.display = 'none';
+            document.getElementById('settingsScreen').style.display = 'none';
+            document.getElementById('gameOverScreen').style.display = 'none';
+            
+            appState = 'PLAYING';
+            resetGame();
+            playing = true;
+            start8BitMusic();
+            gameLoop();
+        });
+
+        document.getElementById('btnGotoSettings').addEventListener('click', async () => {
+            let success = await checkAndInitAudio();
+            if (!success) return;
+            
+            let keySel = document.getElementById('keySelect').value;
+            generateScale(keySel);
+            
+            document.getElementById('titleScreen').style.display = 'none';
+            document.getElementById('settingsScreen').classList.remove('hidden');
+            document.getElementById('settingsScreen').style.display = 'flex';
+            
+            appState = 'SETTINGS';
+            processSettingsPitch(); // Start calibration loop
+        });
+
+        document.getElementById('btnBackToTitle').addEventListener('click', () => {
+            cancelAnimationFrame(settingsReqId);
+            appState = 'TITLE';
+            document.getElementById('settingsScreen').style.display = 'none';
+            document.getElementById('titleScreen').style.display = 'flex';
+        });
+
+        document.getElementById('btnPlayAgain').addEventListener('click', () => {
+            document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('btnGotoStart').click();
+        });
+
+        // Update latency dynamically
+        document.getElementById('latencySlider').addEventListener('input', (e) => {
+            if(analyser) analyser.smoothingTimeConstant = parseFloat(e.target.value);
+        });
+
+        document.getElementById('musicToggle').addEventListener('change', (e) => {
+            enableMusic = (e.target.value === 'on');
+        });
+
+        document.getElementById('keySelect').addEventListener('change', (e) => {
+            let k = e.target.value;
+            generateScale(k);
+            document.getElementById('relativeKeyDisplay').innerText = `Relative: ${KEY_DATA[k].relative}`;
+        });
+
+        // Initialize display setup
+        document.getElementById('keySelect').dispatchEvent(new Event('change'));
+
+    </script>
+</body>
+</html>
