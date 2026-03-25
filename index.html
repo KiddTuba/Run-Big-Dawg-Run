@@ -147,7 +147,7 @@
                 </div>
 
                 <div class="flex flex-col gap-2 col-span-2 mt-2">
-                    <label class="text-yellow-400">Select Microphone (Giantess Override):</label>
+                    <label class="text-yellow-400">Select Microphone:</label>
                     <select id="micSelect" class="bg-gray-800 text-white p-2 border border-gray-600 rounded outline-none w-full">
                         <option value="default">Default System Device</option>
                     </select>
@@ -206,7 +206,7 @@
         const A4 = 440;
         const noteStrings = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
         
-        // GIANTESS UPDATE: Removed the 8th octave degree! The game is now 7 lanes only.
+        // Update: Removed the 8th octave degree. The game is now 7 lanes only.
         const KEY_DATA = {
             // Majors
             "C_Major": { root: 0, intervals: [0,2,4,5,7,9,11], relative: "A Minor", solfege: ["Do","Re","Mi","Fa","Sol","La","Ti"] },
@@ -254,7 +254,7 @@
             let data = KEY_DATA[keyName];
             let isMinor = keyName.includes("Minor");
             
-            // Do-based minor labels as requested, trimmed to 7 notes!
+            // Do-based minor labels as requested, trimmed to 7 notes
             solfegeLabels = isMinor ? 
                 ["Do","Re","mey","Fa","Sol","le","te"] : 
                 ["Do","Re","Mi","Fa","Sol","La","Ti"];
@@ -283,8 +283,8 @@
         let audioContext;
         let analyser;
         let microphone;
-        let micGainNode; // GIANTESS AMPLIFIER
-        let mediaStream; // GIANTESS STREAM TRACKER
+        let micGainNode; // Input Amplifier
+        let mediaStream; // Stream Tracker
         let currentDeviceId = null;
         let musicStep = 0;
         let musicInterval;
@@ -300,7 +300,7 @@
             for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
             rms = Math.sqrt(rms / SIZE);
             
-            // GIANTESS ADJUSTMENT: Dropped even lower. If it's quieter than this, it's literal silence.
+            // Adjustment: Dropped even lower. If it's quieter than this, it's literal silence.
             if (rms < 0.002) return -1;
 
             let r1 = 0, r2 = SIZE - 1, thres = 0.2;
@@ -349,7 +349,7 @@
                     micSelect.appendChild(option);
                 });
             } catch (err) {
-                console.error("Giantess says: Cannot list mics!", err);
+                console.error("Error: Cannot list mics!", err);
             }
         }
 
@@ -364,15 +364,16 @@
                     audioContext = new (window.AudioContext || window.webkitAudioContext)();
                 }
                 
+                // Audio Constraints Updated: Enable echo cancellation & noise suppression
                 let constraints = { 
                     audio: { 
-                        echoCancellation: false, 
+                        echoCancellation: true, 
                         autoGainControl: true, 
-                        noiseSuppression: false 
+                        noiseSuppression: true 
                     } 
                 };
 
-                // Apply the Giantess Override if a specific mic was selected
+                // Apply the specific mic if selected
                 if (deviceId && deviceId !== 'default') {
                     constraints.audio.deviceId = { exact: deviceId };
                     currentDeviceId = deviceId;
@@ -388,10 +389,10 @@
                 // Latency slider affects smoothing
                 analyser.smoothingTimeConstant = parseFloat(document.getElementById('latencySlider').value);
 
-                // GIANTESS AMPLIFIER: Boost the incoming audio signal by 500% directly in the circuit!
+                // Input Amplifier: Boost the incoming audio signal slightly
                 if (!micGainNode) {
                     micGainNode = audioContext.createGain();
-                    micGainNode.gain.value = 5.0;
+                    micGainNode.gain.value = 1.5; // Reduced from 5.0 to prevent bleed/clipping
                 }
 
                 if (microphone) microphone.disconnect();
@@ -411,8 +412,8 @@
                 return true;
             } catch (err) {
                 console.error("Mic error:", err);
-                document.getElementById('errorMsg').innerText = "Microphone access required to play!";
-                document.getElementById('errorMsg').classList.remove('hidden');
+                document.getElementById('errorMsg')?.innerText || "Microphone access required to play!";
+                document.getElementById('errorMsg')?.classList.remove('hidden');
                 return false;
             }
         }
@@ -498,7 +499,7 @@
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         
-        // World Definition (GIANTESS UPDATE: 7 Lanes only!)
+        // World Definition (Update: 7 Lanes only)
         const totalLanes = 7;
         const laneHeight = canvas.height / totalLanes;
         
@@ -699,7 +700,7 @@
             for(let i=0; i<buffer.length; i++) volRms += buffer[i]*buffer[i];
             volRms = Math.sqrt(volRms/buffer.length);
             
-            // Giantess UI Update: Tell user if mic is completely dead!
+            // UI Update: Tell user if mic is completely dead
             if (volRms < 0.001) {
                 document.getElementById('settingsVolText').innerText = "DEAD MIC?:";
                 document.getElementById('settingsVolText').classList.add('text-red-500', 'animate-pulse');
