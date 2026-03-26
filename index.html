@@ -42,6 +42,10 @@
         select::-webkit-scrollbar { width: 8px; }
         select::-webkit-scrollbar-track { background: #333; }
         select::-webkit-scrollbar-thumb { background: #888; }
+        
+        #highScoresList::-webkit-scrollbar { width: 6px; }
+        #highScoresList::-webkit-scrollbar-track { background: #222; border-radius: 4px; }
+        #highScoresList::-webkit-scrollbar-thumb { background: #facc15; border-radius: 4px; }
     </style>
 </head>
 <body class="flex flex-col h-screen w-screen items-center justify-center relative bg-black">
@@ -73,9 +77,25 @@
         <div class="flex flex-col gap-4 w-64">
             <button id="btnGotoStart" class="bg-green-500 hover:bg-green-400 text-white py-4 px-4 rounded-xl border-4 border-green-700 text-xl font-bold transition-transform hover:scale-105 active:scale-95 shadow-lg">START</button>
             <button id="btnGotoTrain" class="bg-purple-600 hover:bg-purple-500 text-white py-4 px-4 rounded-xl border-4 border-purple-800 text-xl font-bold transition-transform hover:scale-105 active:scale-95 shadow-lg">TRAIN</button>
+            <button id="btnGotoHighScores" class="bg-yellow-600 hover:bg-yellow-500 text-white py-4 px-4 rounded-xl border-4 border-yellow-800 text-xl font-bold transition-transform hover:scale-105 active:scale-95 shadow-lg">HIGH SCORES</button>
             <button id="btnGotoSettings" class="bg-gray-600 hover:bg-gray-500 text-white py-4 px-4 rounded-xl border-4 border-gray-800 text-xl font-bold transition-transform hover:scale-105 active:scale-95 shadow-lg">SETTINGS</button>
         </div>
         <p id="initErrorMsg" class="text-red-500 text-xs mt-4 hidden"></p>
+    </div>
+
+    <!-- High Scores Screen -->
+    <div id="highScoreScreen" class="absolute inset-0 z-30 hidden flex-col items-center justify-center bg-black/95 backdrop-blur-md overflow-y-auto py-8">
+        <div class="ui-panel p-6 rounded-xl max-w-md w-full flex flex-col gap-4 text-center border-yellow-500 border-4">
+            <h2 class="text-3xl text-yellow-400 mb-4 drop-shadow-[0_0_10px_rgba(253,224,71,0.8)]">TOP 10 DAWGS</h2>
+            
+            <div id="highScoresList" class="flex flex-col gap-3 w-full max-h-80 overflow-y-auto pr-2">
+                <!-- Scores injected here dynamically -->
+            </div>
+
+            <button id="btnBackFromScores" class="mt-6 bg-gray-600 hover:bg-gray-500 text-white py-3 px-8 rounded-lg text-lg border-4 border-gray-800 transition-transform transform hover:scale-105 active:scale-95 mx-auto">
+                BACK TO TITLE
+            </button>
+        </div>
     </div>
 
     <!-- Settings Screen -->
@@ -200,7 +220,15 @@
     <div id="gameOverScreen" class="absolute inset-0 z-40 hidden flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
         <h1 class="text-5xl text-red-500 mb-4 drop-shadow-[0_0_10px_rgba(239,68,68,1)]">GAME OVER</h1>
         <p class="text-xl text-white mb-8">Score: <span id="finalScoreDisplay" class="text-yellow-400">0</span></p>
-        <div class="flex gap-4">
+        
+        <!-- High Score Entry Panel -->
+        <div id="newHighScoreEntry" class="hidden flex-col items-center gap-4 mb-8">
+            <p class="text-yellow-400 text-2xl animate-pulse">NEW HIGH SCORE!</p>
+            <input type="text" id="playerNameInput" maxlength="12" placeholder="ENTER NAME" class="bg-gray-800 text-white p-3 text-center text-xl border-2 border-yellow-400 rounded outline-none uppercase font-['Press_Start_2P'] w-64">
+            <button id="btnSaveScore" class="bg-green-600 hover:bg-green-500 text-white py-3 px-6 rounded-lg text-lg border-4 border-green-800 transition-transform transform hover:scale-105 active:scale-95">SAVE SCORE</button>
+        </div>
+
+        <div class="flex gap-4" id="gameOverButtons">
             <button id="btnPlayAgain" class="bg-blue-600 hover:bg-blue-500 text-white py-4 px-8 rounded-lg text-xl border-4 border-blue-800 transition-transform transform hover:scale-105 active:scale-95">
                 PLAY AGAIN
             </button>
@@ -211,6 +239,15 @@
     </div>
 
     <script>
+        // --- HIGH SCORES STORAGE ---
+        let topScores = JSON.parse(localStorage.getItem('rbdr_topScores')) || [];
+        topScores.sort((a,b) => b.score - a.score);
+
+        // Update HUD instantly on load
+        if (topScores.length > 0) {
+            document.getElementById('highScoreDisplay').innerText = topScores[0].score;
+        }
+
         // --- MUSIC THEORY & KEY DEFINITIONS ---
         // Base Note Frequencies (A4 = 440Hz, Equal Temperament)
         const A4 = 440;
@@ -257,7 +294,7 @@
 
         let currentScaleMidi = [];
         let solfegeLabels = [];
-        let appState = 'TITLE'; // States: TITLE, SETTINGS, PLAYING, TRAINING, GAMEOVER
+        let appState = 'TITLE'; // States: TITLE, SETTINGS, PLAYING, TRAINING, GAMEOVER, HIGHSCORES
         let settingsReqId;
 
         // Fullscreen Helper
@@ -348,7 +385,7 @@
             
             if (T0 === 0) return -1;
             let freq = sampleRate / T0;
-            if (freq < 50 || freq > 2000) return -1; // Ignore bizarre outliers
+            if (freq < 40 || freq > 2000) return -1; // Lowered floor to 40Hz for deep voices on Do
 
             return freq;
         }
@@ -513,7 +550,6 @@
         const laneHeight = canvas.height / totalLanes;
         
         let score = 0;
-        let highScore = 0;
         let frames = 0;
         let gameSpeed = 3;
         
@@ -523,7 +559,8 @@
             targetY: canvas.height - laneHeight,
             width: 40,
             height: 40,
-            currentScaleIndex: 0
+            currentScaleIndex: 0,
+            isActive: false // Tracks if the player is actively singing
         };
 
         let obstacles = [];
@@ -541,6 +578,7 @@
             dog.y = canvas.height - laneHeight;
             dog.targetY = canvas.height - laneHeight;
             dog.currentScaleIndex = 0;
+            dog.isActive = false;
             document.getElementById('scoreDisplay').innerText = score;
         }
 
@@ -550,6 +588,13 @@
             ctx.save();
             ctx.translate(dog.x, dog.y);
             
+            // "Do" Recognition Visual Fix: Make ghost-like when silent
+            if (!dog.isActive && appState === 'PLAYING') {
+                ctx.globalAlpha = 0.4;
+            } else {
+                ctx.globalAlpha = 1.0;
+            }
+
             ctx.fillStyle = '#A0A0A0'; 
             ctx.fillRect(10, 10, 20, 15); 
             ctx.fillRect(5, 5, 10, 10); 
@@ -682,11 +727,30 @@
 
         function gameOver() {
             appState = 'GAMEOVER';
-            if (score > highScore) {
-                highScore = score;
-                document.getElementById('highScoreDisplay').innerText = highScore;
-            }
             document.getElementById('finalScoreDisplay').innerText = score;
+
+            // Check if score makes the top 10 leaderboard
+            let isHighScore = false;
+            if (score > 0) {
+                if (topScores.length < 10) {
+                    isHighScore = true;
+                } else if (score > topScores[topScores.length - 1].score) {
+                    isHighScore = true;
+                }
+            }
+
+            if (isHighScore) {
+                document.getElementById('newHighScoreEntry').classList.remove('hidden');
+                document.getElementById('newHighScoreEntry').style.display = 'flex';
+                document.getElementById('gameOverButtons').classList.add('hidden');
+                document.getElementById('playerNameInput').value = '';
+                setTimeout(() => document.getElementById('playerNameInput').focus(), 100);
+            } else {
+                document.getElementById('newHighScoreEntry').classList.add('hidden');
+                document.getElementById('newHighScoreEntry').style.display = 'none';
+                document.getElementById('gameOverButtons').classList.remove('hidden');
+            }
+
             document.getElementById('gameOverScreen').classList.remove('hidden');
             document.getElementById('gameOverScreen').style.display = 'flex';
             document.getElementById('btnInGameBack').classList.add('hidden'); // hide hud back button
@@ -785,6 +849,8 @@
             let color = "white";
 
             if (freq !== -1) {
+                dog.isActive = true; // Actively singing
+                
                 let midiNum = Math.round(12 * (Math.log(freq / 440) / Math.log(2)) + 69);
                 let exactMidi = 12 * (Math.log(freq / 440) / Math.log(2)) + 69;
                 let centsOff = (exactMidi - midiNum) * 100;
@@ -824,6 +890,7 @@
                     color = "#FF0000"; 
                 }
             } else {
+                dog.isActive = false; // Not actively singing
                 if (appState === 'PLAYING') {
                     dog.currentScaleIndex = 0;
                     dog.targetY = canvas.height - laneHeight + (laneHeight - dog.height)/2;
@@ -854,6 +921,7 @@
                 playTrainNoteForIndex(trainIndex);
                 dog.currentScaleIndex = trainIndex;
                 dog.targetY = canvas.height - ((trainIndex + 1) * laneHeight) + (laneHeight - dog.height)/2;
+                dog.isActive = true; // Dog is fully visible in training mode as it jumps
             }
         }
 
@@ -886,12 +954,36 @@
             return true;
         }
 
+        function showHighScoresList() {
+            let list = document.getElementById('highScoresList');
+            list.innerHTML = '';
+            
+            topScores.forEach((entry, idx) => {
+                let div = document.createElement('div');
+                div.className = "flex justify-between w-full border-b border-gray-600 py-3 text-sm md:text-base text-white px-2";
+                
+                // Colorize the top 3
+                let colorClass = "text-white";
+                if(idx === 0) colorClass = "text-yellow-400 font-bold animate-pulse";
+                if(idx === 1) colorClass = "text-gray-300 font-bold";
+                if(idx === 2) colorClass = "text-orange-400 font-bold";
+
+                div.innerHTML = `<span class="${colorClass}">${idx + 1}. ${entry.name}</span><span class="${colorClass}">${entry.score}</span>`;
+                list.appendChild(div);
+            });
+            
+            if (topScores.length === 0) {
+                list.innerHTML = `<div class="text-gray-400 text-center py-6 text-sm">NO DAWG HAS RUN YET!</div>`;
+            }
+        }
+
         // Return to Menu logic helper
         function backToMainMenu() {
             appState = 'TITLE';
             document.getElementById('btnInGameBack').classList.add('hidden');
             document.getElementById('gameOverScreen').style.display = 'none';
             document.getElementById('settingsScreen').style.display = 'none';
+            document.getElementById('highScoreScreen').style.display = 'none';
             document.getElementById('titleScreen').style.display = 'flex';
             stopAudio();
         }
@@ -908,6 +1000,7 @@
             document.getElementById('titleScreen').style.display = 'none';
             document.getElementById('settingsScreen').style.display = 'none';
             document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('highScoreScreen').style.display = 'none';
             
             // Show back button
             document.getElementById('btnInGameBack').classList.remove('hidden');
@@ -930,6 +1023,7 @@
             document.getElementById('titleScreen').style.display = 'none';
             document.getElementById('settingsScreen').style.display = 'none';
             document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('highScoreScreen').style.display = 'none';
             
             // Show back button
             document.getElementById('btnInGameBack').classList.remove('hidden');
@@ -947,11 +1041,38 @@
             gameLoop();
         });
 
+        document.getElementById('btnGotoHighScores').addEventListener('click', () => {
+            document.getElementById('titleScreen').style.display = 'none';
+            document.getElementById('highScoreScreen').classList.remove('hidden');
+            document.getElementById('highScoreScreen').style.display = 'flex';
+            appState = 'HIGHSCORES';
+            showHighScoresList();
+        });
+
+        // Save New High Score
+        document.getElementById('btnSaveScore').addEventListener('click', () => {
+            let name = document.getElementById('playerNameInput').value.trim() || 'ANON DAWG';
+            
+            topScores.push({ name: name.toUpperCase(), score: score });
+            topScores.sort((a,b) => b.score - a.score);
+            topScores = topScores.slice(0, 10);
+            
+            localStorage.setItem('rbdr_topScores', JSON.stringify(topScores));
+            
+            if (topScores.length > 0) {
+                document.getElementById('highScoreDisplay').innerText = topScores[0].score;
+            }
+
+            document.getElementById('newHighScoreEntry').style.display = 'none';
+            document.getElementById('gameOverButtons').classList.remove('hidden');
+        });
+
         // Universal HUD Back Button
         document.getElementById('btnInGameBack').addEventListener('click', backToMainMenu);
 
-        // Game Over "Main Menu" Button
+        // Screens "Main Menu" Buttons
         document.getElementById('btnReturnMenu').addEventListener('click', backToMainMenu);
+        document.getElementById('btnBackFromScores').addEventListener('click', backToMainMenu);
 
         document.getElementById('btnGotoSettings').addEventListener('click', async () => {
             let success = await checkAndInitAudio();
