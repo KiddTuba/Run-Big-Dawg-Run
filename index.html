@@ -10,7 +10,7 @@
         
         body {
             font-family: 'Press Start 2P', cursive;
-            background-color: #2b2b2b;
+            background-color: #000;
             color: white;
             overflow: hidden;
             margin: 0;
@@ -25,6 +25,12 @@
             box-shadow: 0 0 20px rgba(0,0,0,0.8);
             border: 4px solid white;
             border-radius: 8px;
+            /* Auto-scales to fill the screen while keeping aspect ratio */
+            width: 100vw;
+            height: 100vh;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain; 
         }
 
         .ui-panel {
@@ -38,19 +44,18 @@
         select::-webkit-scrollbar-thumb { background: #888; }
     </style>
 </head>
-<body class="flex flex-col h-screen w-screen items-center justify-center relative">
+<body class="flex flex-col h-screen w-screen items-center justify-center relative bg-black">
 
-    <!-- Header / HUD -->
-    <div class="absolute top-4 left-4 z-10 flex flex-col gap-2 pointer-events-none">
+    <!-- Header / HUD Left -->
+    <div class="absolute top-4 left-4 z-10 flex flex-col gap-3 pointer-events-none" id="hudLeft">
+        <button id="btnInGameBack" class="pointer-events-auto bg-red-600 hover:bg-red-500 text-white py-2 px-4 rounded-lg text-sm border-2 border-red-800 transition-transform hidden w-max shadow-lg">
+            ← MAIN MENU
+        </button>
         <div class="text-xl text-yellow-300 drop-shadow-md">SCORE: <span id="scoreDisplay">0</span></div>
         <div class="text-sm text-gray-300 drop-shadow-md">HIGH: <span id="highScoreDisplay">0</span></div>
     </div>
-
-    <!-- Training Exit Button -->
-    <button id="btnExitTrain" class="hidden absolute top-4 left-1/2 transform -translate-x-1/2 bg-red-600 hover:bg-red-500 text-white py-2 px-6 rounded-lg text-xl border-4 border-red-800 transition-transform z-50">
-        STOP TRAINING
-    </button>
     
+    <!-- Header / HUD Right -->
     <div class="absolute top-4 right-4 z-10 flex flex-col items-end gap-2 pointer-events-none">
         <div class="text-lg text-white drop-shadow-md" id="currentPitchDisplay">PITCH: --</div>
         <div class="text-sm text-green-400 drop-shadow-md" id="centsDisplay">Cents: --</div>
@@ -66,9 +71,9 @@
         <h1 class="text-5xl md:text-6xl text-blue-500 mb-8 drop-shadow-[0_0_15px_rgba(59,130,246,1)] tracking-widest text-center leading-tight">RUN BIG<br>DAWG RUN</h1>
         <p class="text-yellow-400 text-sm mb-6 font-bold tracking-widest animate-pulse uppercase">🎧 Headphones Recommended! 🎧</p>
         <div class="flex flex-col gap-4 w-64">
-            <button id="btnGotoStart" class="bg-green-500 hover:bg-green-400 text-white py-4 px-4 rounded-xl border-4 border-green-700 text-xl font-bold transition-transform hover:scale-105 active:scale-95">START</button>
-            <button id="btnGotoTrain" class="bg-purple-600 hover:bg-purple-500 text-white py-4 px-4 rounded-xl border-4 border-purple-800 text-xl font-bold transition-transform hover:scale-105 active:scale-95">TRAIN</button>
-            <button id="btnGotoSettings" class="bg-gray-600 hover:bg-gray-500 text-white py-4 px-4 rounded-xl border-4 border-gray-800 text-xl font-bold transition-transform hover:scale-105 active:scale-95">SETTINGS</button>
+            <button id="btnGotoStart" class="bg-green-500 hover:bg-green-400 text-white py-4 px-4 rounded-xl border-4 border-green-700 text-xl font-bold transition-transform hover:scale-105 active:scale-95 shadow-lg">START</button>
+            <button id="btnGotoTrain" class="bg-purple-600 hover:bg-purple-500 text-white py-4 px-4 rounded-xl border-4 border-purple-800 text-xl font-bold transition-transform hover:scale-105 active:scale-95 shadow-lg">TRAIN</button>
+            <button id="btnGotoSettings" class="bg-gray-600 hover:bg-gray-500 text-white py-4 px-4 rounded-xl border-4 border-gray-800 text-xl font-bold transition-transform hover:scale-105 active:scale-95 shadow-lg">SETTINGS</button>
         </div>
         <p id="initErrorMsg" class="text-red-500 text-xs mt-4 hidden"></p>
     </div>
@@ -79,7 +84,7 @@
             <h2 class="text-2xl text-yellow-400 mb-2">SETTINGS & CALIBRATION</h2>
             
             <div class="grid grid-cols-2 gap-6 text-left text-xs">
-                <!-- Selectors (Moved from old overlay) -->
+                <!-- Selectors -->
                 <div class="flex flex-col gap-2">
                     <label class="text-yellow-400">Select Key:</label>
                     <select id="keySelect" class="bg-gray-800 text-white p-2 border border-gray-600 rounded outline-none w-full">
@@ -129,11 +134,11 @@
                 <div class="flex flex-col gap-2">
                     <label class="text-yellow-400">Difficulty (Tolerance):</label>
                     <select id="diffSelect" class="bg-gray-800 text-white p-2 border border-gray-600 rounded outline-none w-full">
-                        <option value="100">Kindergarten (+/- 100 cents)</option>
-                        <option value="50">Elementary (+/- 50 cents)</option>
-                        <option value="30" selected>Middle School (+/- 30 cents)</option>
-                        <option value="20">High School (+/- 20 cents)</option>
-                        <option value="10">12th Grade Pro (+/- 10 cents)</option>
+                        <option value="200">Kindergarten (+/- 200 cents) [Super Lenient]</option>
+                        <option value="100">Elementary (+/- 100 cents) [Lenient]</option>
+                        <option value="50" selected>Middle School (+/- 50 cents) [Standard]</option>
+                        <option value="30">High School (+/- 30 cents) [Strict]</option>
+                        <option value="10">12th Grade Pro (+/- 10 cents) [Exact]</option>
                     </select>
                 </div>
                 
@@ -195,9 +200,14 @@
     <div id="gameOverScreen" class="absolute inset-0 z-40 hidden flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
         <h1 class="text-5xl text-red-500 mb-4 drop-shadow-[0_0_10px_rgba(239,68,68,1)]">GAME OVER</h1>
         <p class="text-xl text-white mb-8">Score: <span id="finalScoreDisplay" class="text-yellow-400">0</span></p>
-        <button id="btnPlayAgain" class="bg-blue-600 hover:bg-blue-500 text-white py-4 px-8 rounded-lg text-xl border-4 border-blue-800 transition-transform transform hover:scale-105 active:scale-95">
-            PLAY AGAIN
-        </button>
+        <div class="flex gap-4">
+            <button id="btnPlayAgain" class="bg-blue-600 hover:bg-blue-500 text-white py-4 px-8 rounded-lg text-xl border-4 border-blue-800 transition-transform transform hover:scale-105 active:scale-95">
+                PLAY AGAIN
+            </button>
+            <button id="btnReturnMenu" class="bg-gray-600 hover:bg-gray-500 text-white py-4 px-8 rounded-lg text-xl border-4 border-gray-800 transition-transform transform hover:scale-105 active:scale-95">
+                MAIN MENU
+            </button>
+        </div>
     </div>
 
     <script>
@@ -206,7 +216,7 @@
         const A4 = 440;
         const noteStrings = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
         
-        // Update: Removed the 8th octave degree. The game is now 7 lanes only.
+        // 7 Lanes Only
         const KEY_DATA = {
             // Majors
             "C_Major": { root: 0, intervals: [0,2,4,5,7,9,11], relative: "A Minor", solfege: ["Do","Re","Mi","Fa","Sol","La","Ti"] },
@@ -249,6 +259,18 @@
         let solfegeLabels = [];
         let appState = 'TITLE'; // States: TITLE, SETTINGS, PLAYING, TRAINING, GAMEOVER
         let settingsReqId;
+
+        // Fullscreen Helper
+        function enterFullscreen() {
+            let elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().catch(err => console.log("Fullscreen ignored by browser.", err));
+            } else if (elem.webkitRequestFullscreen) { /* Safari */
+                elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) { /* IE11 */
+                elem.msRequestFullscreen();
+            }
+        }
 
         function generateScale(keyName) {
             let data = KEY_DATA[keyName];
@@ -300,7 +322,6 @@
             for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
             rms = Math.sqrt(rms / SIZE);
             
-            // Adjustment: Dropped even lower. If it's quieter than this, it's literal silence.
             if (rms < 0.002) return -1;
 
             let r1 = 0, r2 = SIZE - 1, thres = 0.2;
@@ -338,12 +359,11 @@
                 const mics = devices.filter(device => device.kind === 'audioinput');
                 const micSelect = document.getElementById('micSelect');
                 
-                micSelect.innerHTML = ''; // Clear out the default placeholder
+                micSelect.innerHTML = ''; 
                 
                 mics.forEach((mic, index) => {
                     const option = document.createElement('option');
                     option.value = mic.deviceId;
-                    // If label is empty (permissions not fully granted yet), use a fallback name
                     option.text = mic.label || `Microphone ${index + 1}`;
                     if (mic.deviceId === currentDeviceId) option.selected = true;
                     micSelect.appendChild(option);
@@ -355,7 +375,6 @@
 
         async function initAudio(deviceId = null) {
             try {
-                // If a stream already exists, we must violently destroy it before opening a new one!
                 if (mediaStream) {
                     mediaStream.getTracks().forEach(track => track.stop());
                 }
@@ -364,7 +383,6 @@
                     audioContext = new (window.AudioContext || window.webkitAudioContext)();
                 }
                 
-                // Audio Constraints Updated: Enable echo cancellation & noise suppression
                 let constraints = { 
                     audio: { 
                         echoCancellation: true, 
@@ -373,7 +391,6 @@
                     } 
                 };
 
-                // Apply the specific mic if selected
                 if (deviceId && deviceId !== 'default') {
                     constraints.audio.deviceId = { exact: deviceId };
                     currentDeviceId = deviceId;
@@ -386,27 +403,22 @@
                     analyser.fftSize = 2048;
                 }
                 
-                // Latency slider affects smoothing
                 analyser.smoothingTimeConstant = parseFloat(document.getElementById('latencySlider').value);
 
-                // Input Amplifier: Boost the incoming audio signal slightly
                 if (!micGainNode) {
                     micGainNode = audioContext.createGain();
-                    micGainNode.gain.value = 1.5; // Reduced from 5.0 to prevent bleed/clipping
+                    micGainNode.gain.value = 1.5; 
                 }
 
                 if (microphone) microphone.disconnect();
                 
                 microphone = audioContext.createMediaStreamSource(mediaStream);
-                microphone.connect(micGainNode); // Mic -> Gain
+                microphone.connect(micGainNode); 
                 
-                micGainNode.disconnect(); // Prevent duplicate connections on reload
-                micGainNode.connect(analyser);   // Gain -> Analyser
+                micGainNode.disconnect(); 
+                micGainNode.connect(analyser);   
                 
-                // Ensure context runs
                 await audioContext.resume();
-                
-                // Now that we definitely have permissions, we can fetch the proper names of the microphones!
                 await getMicrophones(); 
                 
                 return true;
@@ -418,7 +430,7 @@
             }
         }
 
-        // Procedural 8-bit Music Gen (Background Bop for Game)
+        // Procedural 8-bit Music Gen
         function playBop(midiNote) {
             if (!enableMusic) return;
             let osc = audioContext.createOscillator();
@@ -431,23 +443,22 @@
             
             let now = audioContext.currentTime;
             gain.gain.setValueAtTime(0, now);
-            gain.gain.linearRampToValueAtTime(0.015, now + 0.02); // Very quiet, quick attack
-            gain.gain.linearRampToValueAtTime(0, now + 0.1); // Quick decay (staccato)
+            gain.gain.linearRampToValueAtTime(0.015, now + 0.02); 
+            gain.gain.linearRampToValueAtTime(0, now + 0.1); 
             
             osc.start(now);
             osc.stop(now + 0.15);
         }
 
-        // Sustained Sing-Along Note for Training Mode
         function playTrainNoteForIndex(index) {
             if (!audioContext) return;
             let scaleBaseData = KEY_DATA[document.getElementById('keySelect').value].intervals;
-            let rootMidi = KEY_DATA[document.getElementById('keySelect').value].root + 48; // Base octave (C3 range)
+            let rootMidi = KEY_DATA[document.getElementById('keySelect').value].root + 48;
             let midiNote = rootMidi + scaleBaseData[index];
             
             let osc = audioContext.createOscillator();
             let gain = audioContext.createGain();
-            osc.type = 'triangle'; // Smoother synth for singing along to
+            osc.type = 'triangle'; 
             osc.frequency.value = getFrequencyFromMidi(midiNote);
             
             osc.connect(gain);
@@ -456,7 +467,7 @@
             let now = audioContext.currentTime;
             gain.gain.setValueAtTime(0, now);
             gain.gain.linearRampToValueAtTime(0.05, now + 0.1);
-            gain.gain.linearRampToValueAtTime(0, now + 0.9); // Sustains for almost 1 second
+            gain.gain.linearRampToValueAtTime(0, now + 0.9); 
             
             osc.start(now);
             osc.stop(now + 1.0);
@@ -474,20 +485,19 @@
                 let isMinor = document.getElementById('keySelect').value.includes("Minor");
                 
                 let offsets = isMinor ? [0, 3, 7, 12, 7, 3] : [0, 4, 7, 12, 7, 4];
-                let rootMidi = 48 + keyInfo.root; // Start low
+                let rootMidi = 48 + keyInfo.root; 
 
-                // Change progression slightly based on score
                 let chordProg = Math.floor(score / 5) % 4; 
                 let chordBase = rootMidi;
-                if (chordProg === 1) chordBase += (isMinor ? 5 : 5); // IV
-                if (chordProg === 2) chordBase += (isMinor ? 7 : 7); // V
-                if (chordProg === 3) chordBase += (isMinor ? 3 : 9); // III or vi
+                if (chordProg === 1) chordBase += (isMinor ? 5 : 5); 
+                if (chordProg === 2) chordBase += (isMinor ? 7 : 7); 
+                if (chordProg === 3) chordBase += (isMinor ? 3 : 9); 
 
                 let currentNoteMidi = chordBase + offsets[musicStep % offsets.length];
                 playBop(currentNoteMidi);
                 
                 musicStep++;
-            }, 250); // Staccato bop (slightly slower to give mic room to breathe)
+            }, 250);
         }
 
         function stopAudio() {
@@ -499,33 +509,29 @@
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         
-        // World Definition (Update: 7 Lanes only)
         const totalLanes = 7;
         const laneHeight = canvas.height / totalLanes;
         
-        // Game State
         let score = 0;
         let highScore = 0;
         let frames = 0;
         let gameSpeed = 3;
         
-        // Player (Big Dawg)
         let dog = {
             x: 100,
             y: canvas.height - laneHeight,
             targetY: canvas.height - laneHeight,
             width: 40,
             height: 40,
-            currentScaleIndex: 0 // 0 = Do (bottom), 6 = Ti (top)
+            currentScaleIndex: 0
         };
 
         let obstacles = [];
 
-        // Training Variables
         let trainIndex = 0;
         let trainDirection = 1;
         let trainTimer = 0;
-        const trainInterval = 60; // Change note every ~1 second (assuming 60fps)
+        const trainInterval = 60; 
 
         function resetGame() {
             score = 0;
@@ -539,34 +545,29 @@
         }
 
         function drawDog() {
-            // Smooth vertical movement
             dog.y += (dog.targetY - dog.y) * 0.2;
 
             ctx.save();
             ctx.translate(dog.x, dog.y);
             
-            // Pixel Art Whippet (Grey & Blue Jersey)
-            ctx.fillStyle = '#A0A0A0'; // Grey body
-            ctx.fillRect(10, 10, 20, 15); // body
-            ctx.fillRect(5, 5, 10, 10); // head
-            ctx.fillRect(4, 2, 4, 6); // ears
+            ctx.fillStyle = '#A0A0A0'; 
+            ctx.fillRect(10, 10, 20, 15); 
+            ctx.fillRect(5, 5, 10, 10); 
+            ctx.fillRect(4, 2, 4, 6); 
             ctx.fillStyle = 'black';
-            ctx.fillRect(6, 6, 3, 3); // eye
-            ctx.fillRect(2, 8, 4, 3); // snout
+            ctx.fillRect(6, 6, 3, 3); 
+            ctx.fillRect(2, 8, 4, 3); 
             
-            // Jersey (Blue)
             ctx.fillStyle = '#3B82F6';
             ctx.fillRect(12, 10, 14, 15);
             
-            // White Number 18 outline approx
             ctx.fillStyle = 'white';
-            ctx.fillRect(14, 12, 2, 8); // 1
-            ctx.fillRect(18, 12, 6, 8); // 8 block
+            ctx.fillRect(14, 12, 2, 8); 
+            ctx.fillRect(18, 12, 6, 8); 
             ctx.fillStyle = '#3B82F6';
             ctx.fillRect(20, 14, 2, 1);
             ctx.fillRect(20, 17, 2, 1);
 
-            // Legs (running animation)
             ctx.fillStyle = '#A0A0A0';
             if (Math.floor(frames / 10) % 2 === 0) {
                 ctx.fillRect(12, 25, 4, 10);
@@ -581,32 +582,31 @@
         function drawBackground() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             
-            // Draw lane guides faintly
             for(let i = 0; i < totalLanes; i++) {
                 let y = canvas.height - ((i+1) * laneHeight);
                 
-                // alternating bg bands
                 ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
                 ctx.fillRect(0, y, canvas.width, laneHeight);
 
-                // Solfege text in lanes
-                ctx.fillStyle = 'rgba(255,255,255,0.3)';
-                ctx.font = '10px "Press Start 2P"';
-                ctx.fillText(solfegeLabels[i], 10, y + laneHeight/2 + 5);
+                // Huge Text Legibility Update
+                ctx.fillStyle = 'rgba(255,255,255,0.7)';
+                ctx.font = '24px "Press Start 2P"';
+                ctx.shadowColor = 'black';
+                ctx.shadowBlur = 6;
+                ctx.fillText(solfegeLabels[i], 20, y + laneHeight/2 + 8);
+                ctx.shadowBlur = 0; // reset
             }
         }
 
         function handleObstacles() {
-            if (appState !== 'PLAYING') return; // No obstacles in Training Mode
+            if (appState !== 'PLAYING') return; 
 
-            // Spawn obstacles
             if (frames % 150 === 0) {
-                // Determine a safe lane (0-6)
                 let safeLane = Math.floor(Math.random() * totalLanes);
                 
                 obstacles.push({
                     x: canvas.width,
-                    width: 50,
+                    width: 80, // Made wider to fit larger text
                     safeLane: safeLane,
                     passed: false
                 });
@@ -616,12 +616,10 @@
                 let obs = obstacles[i];
                 obs.x -= gameSpeed;
 
-                // Draw Pipe Obstacles (Retro Green)
                 ctx.fillStyle = '#00E436';
                 ctx.strokeStyle = '#000';
                 ctx.lineWidth = 2;
 
-                // Bottom Wall
                 let bottomWallHeight = obs.safeLane * laneHeight;
                 if (bottomWallHeight > 0) {
                     let y = canvas.height - bottomWallHeight;
@@ -629,49 +627,54 @@
                     ctx.strokeRect(obs.x, y, obs.width, bottomWallHeight);
                 }
 
-                // Top Wall
                 let topWallY = canvas.height - ((obs.safeLane + 1) * laneHeight);
                 if (topWallY > 0) {
                     ctx.fillRect(obs.x, 0, obs.width, topWallY);
                     ctx.strokeRect(obs.x, 0, obs.width, topWallY);
                 }
                 
-                // Draw target solfege bubble in the gap
+                // Huge Text update for targets
                 ctx.fillStyle = 'yellow';
-                ctx.font = '8px "Press Start 2P"';
-                ctx.fillText(solfegeLabels[obs.safeLane], obs.x + 5, canvas.height - (obs.safeLane * laneHeight) - laneHeight/2 + 4);
+                ctx.font = '16px "Press Start 2P"';
+                ctx.shadowColor = 'black';
+                ctx.shadowBlur = 4;
+                // Center text in pipe
+                ctx.fillText(solfegeLabels[obs.safeLane], obs.x + 10, canvas.height - (obs.safeLane * laneHeight) - laneHeight/2 + 6);
+                ctx.shadowBlur = 0;
 
-                // Collision Detection
-                // Dog hitbox
-                let dogLeft = dog.x + 5;
-                let dogRight = dog.x + dog.width - 5;
-                let dogTop = dog.y + 5;
-                let dogBottom = dog.y + dog.height - 5;
+                // Collision Detection with Leniency Assist
+                let dogLeft = dog.x + 10;
+                let dogRight = dog.x + dog.width - 10;
+                let dogTop = dog.y + 10;
+                let dogBottom = dog.y + dog.height - 10;
 
                 let obsLeft = obs.x;
                 let obsRight = obs.x + obs.width;
                 
-                // If horizontally overlapping
                 if (dogRight > obsLeft && dogLeft < obsRight) {
-                    // Check vertical clearance
-                    let safeTop = canvas.height - ((obs.safeLane + 1) * laneHeight);
-                    let safeBottom = canvas.height - (obs.safeLane * laneHeight);
+                    let difficultyTolerance = parseInt(document.getElementById('diffSelect').value);
+                    let leniency = 0;
+                    
+                    // Kindergarten/Elementary Assist: Widen the physical gap they can fit through
+                    if (difficultyTolerance >= 100) leniency = 25; 
+                    else if (difficultyTolerance === 50) leniency = 10;
+                    
+                    let safeTop = canvas.height - ((obs.safeLane + 1) * laneHeight) - leniency;
+                    let safeBottom = canvas.height - (obs.safeLane * laneHeight) + leniency;
                     
                     if (dogTop < safeTop || dogBottom > safeBottom) {
                         gameOver();
                     }
                 }
 
-                // Score
                 if (obs.x + obs.width < dog.x && !obs.passed) {
                     obs.passed = true;
                     score++;
                     document.getElementById('scoreDisplay').innerText = score;
-                    if(score % 5 === 0) gameSpeed += 0.5; // increase difficulty
+                    if(score % 5 === 0) gameSpeed += 0.5; 
                 }
             }
 
-            // Remove offscreen obstacles
             if (obstacles.length > 0 && obstacles[0].x < -100) {
                 obstacles.shift();
             }
@@ -686,21 +689,19 @@
             document.getElementById('finalScoreDisplay').innerText = score;
             document.getElementById('gameOverScreen').classList.remove('hidden');
             document.getElementById('gameOverScreen').style.display = 'flex';
+            document.getElementById('btnInGameBack').classList.add('hidden'); // hide hud back button
             stopAudio();
         }
 
-        // Processing microphone input for Settings Calibration Screen
         function processSettingsPitch() {
             if (appState !== 'SETTINGS') return;
             
             analyser.getFloatTimeDomainData(buffer);
             
-            // Calculate Volume Debug
             let volRms = 0;
             for(let i=0; i<buffer.length; i++) volRms += buffer[i]*buffer[i];
             volRms = Math.sqrt(volRms/buffer.length);
             
-            // UI Update: Tell user if mic is completely dead
             if (volRms < 0.001) {
                 document.getElementById('settingsVolText').innerText = "DEAD MIC?:";
                 document.getElementById('settingsVolText').classList.add('text-red-500', 'animate-pulse');
@@ -711,19 +712,16 @@
                 document.getElementById('settingsVolText').classList.add('text-yellow-400');
             }
 
-            // Update Vol Bar (Made much more sensitive visually: maxes out at 0.15 instead of 0.3)
             let volPercent = Math.min(100, (volRms / 0.15) * 100);
             let bar = document.getElementById('micVolBar');
             bar.style.width = `${volPercent}%`;
             
-            // Color changing for volume
             if (volPercent > 80) bar.className = "bg-red-500 h-full transition-all duration-75";
             else if (volPercent > 40) bar.className = "bg-yellow-400 h-full transition-all duration-75";
             else bar.className = "bg-green-500 h-full transition-all duration-75";
 
             let freq = autoCorrelate(buffer, audioContext.sampleRate);
 
-            // Reset all meter colors
             for(let i=0; i<7; i++) {
                 let el = document.getElementById(`meter-${i}`);
                 if(el) {
@@ -740,7 +738,6 @@
                 let rootMidi = KEY_DATA[document.getElementById('keySelect').value].root;
                 let allowedMod12 = scaleBaseData.map(interval => (rootMidi + interval) % 12);
                 
-                // Find closest lane for the meter
                 let minDiff = 100;
                 let bestLane = 0;
                 for (let i = 0; i < allowedMod12.length; i++) {
@@ -754,7 +751,6 @@
                     }
                 }
                 
-                // Highlight active meter block
                 let activeEl = document.getElementById(`meter-${bestLane}`);
                 if (activeEl) {
                     activeEl.classList.remove('bg-black', 'text-gray-500', 'border-gray-600');
@@ -765,18 +761,15 @@
             settingsReqId = requestAnimationFrame(processSettingsPitch);
         }
 
-        // Processing microphone input to track pitch (moves dog in PLAYING, just updates HUD in TRAINING)
         function processPitch() {
             if (appState !== 'PLAYING' && appState !== 'TRAINING') return;
             
             analyser.getFloatTimeDomainData(buffer);
             
-            // Calculate Volume Debug
             let volRms = 0;
             for(let i=0; i<buffer.length; i++) volRms += buffer[i]*buffer[i];
             volRms = Math.sqrt(volRms/buffer.length);
             
-            // Alert user if completely silent in HUD
             if (volRms < 0.001) {
                 document.getElementById('volumeDisplay').innerText = `VOL: ${volRms.toFixed(3)} (CHECK MIC)`;
                 document.getElementById('volumeDisplay').classList.add('text-red-500');
@@ -801,15 +794,12 @@
                 
                 let tolerance = parseInt(document.getElementById('diffSelect').value);
                 
-                // Find closest note in current scale
                 let normalizedMidi = midiNum % 12;
                 let scaleBaseData = KEY_DATA[document.getElementById('keySelect').value].intervals;
                 let rootMidi = KEY_DATA[document.getElementById('keySelect').value].root;
                 
-                // Build 1-octave array of allowed midi notes mod 12
                 let allowedMod12 = scaleBaseData.map(interval => (rootMidi + interval) % 12);
                 
-                // Find the nearest valid lane even if they sing an accidental!
                 let minDiff = 100;
                 let bestLane = 0;
                 for (let i = 0; i < allowedMod12.length; i++) {
@@ -823,19 +813,17 @@
                     }
                 }
 
-                // In PLAYING mode, your voice commands the dog!
                 if (appState === 'PLAYING') {
                     dog.currentScaleIndex = bestLane;
                     dog.targetY = canvas.height - ((bestLane + 1) * laneHeight) + (laneHeight - dog.height)/2;
                 }
 
                 if (Math.abs(centsOff) <= tolerance) {
-                    color = "#00FF00"; // Green = In tune
+                    color = "#00FF00"; 
                 } else {
-                    color = "#FF0000"; // Red = Out of tune
+                    color = "#FF0000"; 
                 }
             } else {
-                // Gravity / Silence drops dog to bottom (Rest / Do) in PLAYING mode
                 if (appState === 'PLAYING') {
                     dog.currentScaleIndex = 0;
                     dog.targetY = canvas.height - laneHeight + (laneHeight - dog.height)/2;
@@ -847,7 +835,6 @@
             document.getElementById('centsDisplay').style.color = color;
         }
 
-        // Training Sequence Logic
         function handleTrainingSequence() {
             if (appState !== 'TRAINING') return;
 
@@ -856,13 +843,12 @@
                 trainTimer = 0;
                 trainIndex += trainDirection;
                 
-                // Bounce off the top (6) and bottom (0)
                 if (trainIndex >= totalLanes - 1) {
                     trainIndex = totalLanes - 1;
-                    trainDirection = -1; // Start going down
+                    trainDirection = -1; 
                 } else if (trainIndex <= 0) {
                     trainIndex = 0;
-                    trainDirection = 1; // Start going up
+                    trainDirection = 1; 
                 }
                 
                 playTrainNoteForIndex(trainIndex);
@@ -875,9 +861,9 @@
             if (appState !== 'PLAYING' && appState !== 'TRAINING') return;
             
             drawBackground();
-            handleTrainingSequence(); // Will only run if appState is TRAINING
-            processPitch(); // Moves dog if PLAYING, updates HUD if PLAYING or TRAINING
-            handleObstacles(); // Only spawns obstacles if PLAYING
+            handleTrainingSequence(); 
+            processPitch(); 
+            handleObstacles(); 
             drawDog();
             
             frames++;
@@ -900,8 +886,18 @@
             return true;
         }
 
-        // Start Actual Game
+        // Return to Menu logic helper
+        function backToMainMenu() {
+            appState = 'TITLE';
+            document.getElementById('btnInGameBack').classList.add('hidden');
+            document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('settingsScreen').style.display = 'none';
+            document.getElementById('titleScreen').style.display = 'flex';
+            stopAudio();
+        }
+
         document.getElementById('btnGotoStart').addEventListener('click', async () => {
+            enterFullscreen(); // Fullscreen request
             let success = await checkAndInitAudio();
             if (!success) return;
             
@@ -912,7 +908,9 @@
             document.getElementById('titleScreen').style.display = 'none';
             document.getElementById('settingsScreen').style.display = 'none';
             document.getElementById('gameOverScreen').style.display = 'none';
-            document.getElementById('btnExitTrain').classList.add('hidden');
+            
+            // Show back button
+            document.getElementById('btnInGameBack').classList.remove('hidden');
             
             appState = 'PLAYING';
             resetGame();
@@ -920,8 +918,8 @@
             gameLoop();
         });
 
-        // Start Training Mode
         document.getElementById('btnGotoTrain').addEventListener('click', async () => {
+            enterFullscreen(); // Fullscreen request
             let success = await checkAndInitAudio();
             if (!success) return;
             
@@ -932,30 +930,29 @@
             document.getElementById('titleScreen').style.display = 'none';
             document.getElementById('settingsScreen').style.display = 'none';
             document.getElementById('gameOverScreen').style.display = 'none';
-            document.getElementById('btnExitTrain').classList.remove('hidden');
+            
+            // Show back button
+            document.getElementById('btnInGameBack').classList.remove('hidden');
             
             appState = 'TRAINING';
             resetGame();
             
-            // Set up training defaults
             trainIndex = 0;
             trainDirection = 1;
             trainTimer = 0;
             dog.currentScaleIndex = trainIndex;
             dog.targetY = canvas.height - ((trainIndex + 1) * laneHeight) + (laneHeight - dog.height)/2;
-            playTrainNoteForIndex(trainIndex); // Play the very first note!
+            playTrainNoteForIndex(trainIndex); 
             
             gameLoop();
         });
 
-        // Exit Training Mode
-        document.getElementById('btnExitTrain').addEventListener('click', () => {
-            appState = 'TITLE';
-            document.getElementById('btnExitTrain').classList.add('hidden');
-            document.getElementById('titleScreen').style.display = 'flex';
-        });
+        // Universal HUD Back Button
+        document.getElementById('btnInGameBack').addEventListener('click', backToMainMenu);
 
-        // Open Settings
+        // Game Over "Main Menu" Button
+        document.getElementById('btnReturnMenu').addEventListener('click', backToMainMenu);
+
         document.getElementById('btnGotoSettings').addEventListener('click', async () => {
             let success = await checkAndInitAudio();
             if (!success) return;
@@ -968,14 +965,12 @@
             document.getElementById('settingsScreen').style.display = 'flex';
             
             appState = 'SETTINGS';
-            processSettingsPitch(); // Start calibration loop
+            processSettingsPitch(); 
         });
 
         document.getElementById('btnBackToTitle').addEventListener('click', () => {
             cancelAnimationFrame(settingsReqId);
-            appState = 'TITLE';
-            document.getElementById('settingsScreen').style.display = 'none';
-            document.getElementById('titleScreen').style.display = 'flex';
+            backToMainMenu();
         });
 
         document.getElementById('btnPlayAgain').addEventListener('click', () => {
@@ -983,13 +978,11 @@
             document.getElementById('btnGotoStart').click();
         });
 
-        // Update latency dynamically
         document.getElementById('latencySlider').addEventListener('input', (e) => {
             if(analyser) analyser.smoothingTimeConstant = parseFloat(e.target.value);
         });
 
         document.getElementById('micSelect').addEventListener('change', async (e) => {
-            // Hot-swap the microphone while in the settings menu!
             if (appState !== 'TITLE') {
                 await initAudio(e.target.value);
             }
@@ -1005,7 +998,6 @@
             document.getElementById('relativeKeyDisplay').innerText = `Relative: ${KEY_DATA[k].relative}`;
         });
 
-        // Initialize display setup
         document.getElementById('keySelect').dispatchEvent(new Event('change'));
 
     </script>
